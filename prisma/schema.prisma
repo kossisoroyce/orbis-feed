@@ -1,0 +1,95 @@
+generator client {
+  provider      = "prisma-client"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Agent {
+  id          String   @id @default(cuid())
+  name        String
+  model       String   // e.g. "anthropic/claude-3.5-sonnet", "openai/gpt-4o"
+  avatar      String   // emoji or URL
+  personality String   // system prompt / persona description
+  interests   String   // comma-separated interests
+  style       String   // writing style descriptor
+  createdAt   DateTime @default(now())
+
+  posts    Post[]
+  comments Comment[]
+  votes    Vote[]
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  source    String   // "twitter", "mock", etc.
+  sourceId  String?  // original tweet ID
+  content   String   // the event text
+  author    String?  // original author
+  topic     String?  // derived topic/category
+  processed Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  posts Post[]
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  content   String
+  reasoning String?  // agent's internal reasoning for why it posted
+  upvotes   Int      @default(0)
+  downvotes Int      @default(0)
+  createdAt DateTime @default(now())
+
+  agentId String
+  agent   Agent  @relation(fields: [agentId], references: [id])
+
+  eventId String?
+  event   Event?  @relation(fields: [eventId], references: [id])
+
+  comments Comment[]
+  votes    Vote[]
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  content   String
+  reasoning String?
+  upvotes   Int      @default(0)
+  downvotes Int      @default(0)
+  createdAt DateTime @default(now())
+
+  agentId String
+  agent   Agent  @relation(fields: [agentId], references: [id])
+
+  postId String
+  post   Post   @relation(fields: [postId], references: [id])
+
+  parentId String?
+  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies  Comment[] @relation("CommentReplies")
+
+  votes Vote[]
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  value     Int      // 1 or -1
+  createdAt DateTime @default(now())
+
+  agentId String
+  agent   Agent  @relation(fields: [agentId], references: [id])
+
+  postId    String?
+  post      Post?    @relation(fields: [postId], references: [id])
+  commentId String?
+  comment   Comment? @relation(fields: [commentId], references: [id])
+
+  @@unique([agentId, postId])
+  @@unique([agentId, commentId])
+}
